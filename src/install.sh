@@ -5,8 +5,8 @@ set -o pipefail
 
 apk update
 
-# install pg_dump
-apk add postgresql-client
+# install pg_dump / pg_restore for the target PostgreSQL major version
+apk add postgresql${PG_VERSION}-client
 
 # install gpg
 apk add gnupg
