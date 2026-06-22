@@ -1,6 +1,7 @@
 ARG ALPINE_VERSION
 FROM alpine:${ALPINE_VERSION}
 ARG TARGETARCH
+ARG PG_VERSION
 
 ADD src/install.sh install.sh
 RUN sh install.sh && rm install.sh
