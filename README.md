@@ -6,13 +6,13 @@ This project provides Docker images to periodically back up a PostgreSQL databas
 ```yaml
 services:
   postgres:
-    image: postgres:16
+    image: postgres:18
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
 
   backup:
-    image: eeshugerman/postgres-backup-s3:16
+    image: ghcr.io/med1io/postgres-backup-s3:18
     environment:
       SCHEDULE: '@weekly'     # optional
       BACKUP_KEEP_DAYS: 7     # optional
@@ -28,7 +28,7 @@ services:
       POSTGRES_PASSWORD: password
 ```
 
-- Images are tagged by the major PostgreSQL version supported: `12`, `13`, `14`, `15` or `16`.
+- Images are tagged by the major PostgreSQL version supported: `15`, `16`, `17` or `18`.
 - The `SCHEDULE` variable determines backup frequency. See go-cron schedules documentation [here](http://godoc.org/github.com/robfig/cron#hdr-Predefined_schedules). Omit to run the backup immediately and then exit.
 - If `PASSPHRASE` is provided, the backup will be encrypted using GPG.
 - Run `docker exec <container name> sh backup.sh` to trigger a backup ad-hoc.
@@ -44,19 +44,34 @@ services:
 docker exec <container name> sh restore.sh
 ```
 
-> [!NOTE]
-> If your bucket has more than a 1000 files, the latest may not be restored -- only one S3 `ls` command is used
-
 ### ... from specific backup
 ```sh
 docker exec <container name> sh restore.sh <timestamp>
 ```
 
+### ... into another database
+Set `RESTORE_DATABASE` to restore into a database other than the one that was backed up, for example to rehearse a restore. The database has to exist.
+```sh
+docker exec <container name> sh -c '. ./env.sh; createdb -h $POSTGRES_HOST -p $POSTGRES_PORT -U $POSTGRES_USER restore_probe'
+docker exec -e RESTORE_DATABASE=restore_probe <container name> sh restore.sh
+```
+
+`restore.sh` exits with an error if there is no backup, if it cannot be decrypted, or if `pg_restore` reports a problem.
+
+### `S3_BUCKET` is the bucket's name, `S3_ENDPOINT` the provider's host
+For Scaleway that is `S3_ENDPOINT: https://s3.nl-ams.scw.cloud` and `S3_BUCKET: my-bucket`. With the bucket's own host name in both, uploads work but land under a folder named after the host, and listing the bucket fails -- so only a restore with a timestamp works, not one of the latest backup.
+
 # Development
 ## Build the image locally
-`ALPINE_VERSION` determines Postgres version compatibility. See [`build-and-push-images.yml`](.github/workflows/build-and-push-images.yml) for the latest mapping.
+`PG_VERSION` selects the PostgreSQL major version, and `ALPINE_VERSION` must be an Alpine release that ships `postgresql${PG_VERSION}-client`. See [`build-and-push-images.yml`](.github/workflows/build-and-push-images.yml) for the supported mapping.
 ```sh
-DOCKER_BUILDKIT=1 docker build --build-arg ALPINE_VERSION=3.14 .
+DOCKER_BUILDKIT=1 docker build --build-arg ALPINE_VERSION=3.23 --build-arg PG_VERSION=18 .
+```
+## Test an image
+Backs up a real PostgreSQL server into a local S3 server with an Object Lock, restores the backup and compares the data. CI runs it for every version before anything is published, and rebuilds the images every week.
+```sh
+docker build --build-arg ALPINE_VERSION=3.23 --build-arg PG_VERSION=17 -t postgres-backup-s3:test .
+test/backup-restore.sh postgres-backup-s3:test 17
 ```
 ## Run a simple test environment with Docker Compose
 ```sh

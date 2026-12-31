@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Keep the GitHub Actions used in build-and-push-images.yml up to date.
+  # The Alpine base image and PostgreSQL major are driven by the workflow
+  # build matrix (and their tight coupling), so they are managed manually
+  # rather than by Dependabot's docker ecosystem.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"
